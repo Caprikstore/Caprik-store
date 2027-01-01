@@ -20,7 +20,7 @@ label{display:block;color:var(--muted);font-size:13px;margin:12px 0 6px}input,te
 <header><div class="logo">CAPRIK <span>STORE</span></div><div class="tag">AMAN DAN NYAMAN HANYA DI CAPRIK STORE</div></header>
 <main>
 <section class="hero"><h1>Selamat datang di CAPRIK STORE</h1><p>Pesan produk digital dengan mudah.</p><span class="stock" id="stockBadge">STOK TOKO: 0</span></section>
-<section class="panel" id="customerAuthPanel"><h2>Akun Pelanggan &amp; Coin</h2><p class="muted">Masuk dengan Google agar nama akun dan saldo Coin tersimpan di akunmu.</p><button class="btn primary" id="googleSignIn">Masuk dengan Google</button><button class="btn hidden" id="customerSignOut" style="margin-left:8px">Keluar akun</button><p id="customerAuthMessage" class="muted" role="status" aria-live="polite">Belum masuk.</p><div id="customerProfile" class="hidden"><b id="customerName"></b><p class="muted" id="customerEmail"></p><div class="order"><span class="muted">Saldo Coin</span><div class="price" id="coinBalance">0 Coin</div><p class="muted" style="font-size:12px">1 Coin = Rp1. Coin saat ini hanya ditampilkan; pembayaran dengan Coin dan refund Coin belum diaktifkan.</p></div><h3>Riwayat Coin</h3><div id="coinHistory" class="orders"></div></div></section>
+<section class="panel" id="customerAuthPanel"><h2>Akun Pelanggan &amp; Coin</h2><p class="muted">Masuk dengan Google agar nama akun dan saldo Coin tersimpan di akunmu.</p><div id="googleSignIn" aria-label="Masuk dengan Google"></div><button class="btn hidden" id="customerSignOut" style="margin-left:8px">Keluar akun</button><p id="customerAuthMessage" class="muted" role="status" aria-live="polite">Belum masuk.</p><div id="customerProfile" class="hidden"><b id="customerName"></b><p class="muted" id="customerEmail"></p><div class="order"><span class="muted">Saldo Coin</span><div class="price" id="coinBalance">0 Coin</div><p class="muted" style="font-size:12px">1 Coin = Rp1. Coin saat ini hanya ditampilkan; pembayaran dengan Coin dan refund Coin belum diaktifkan.</p></div><h3>Riwayat Coin</h3><div id="coinHistory" class="orders"></div></div></section>
 <section class="panel"><h2>Produk &amp; Layanan</h2><div class="grid" id="catalog"></div></section>
 <section class="panel" id="orderPanel"><h2>Ajukan Pesanan</h2><p class="muted">Isi data pesanan dengan benar. Jangan pernah mengirim password, OTP, PIN, atau cookie akun.</p>
 <div class="row"><div><label for="customer">Nama pelanggan</label><input id="customer" maxlength="60" placeholder="Nama kamu"></div><div><label for="roblox">Username Roblox</label><input id="roblox" maxlength="60" placeholder="Username Roblox" autocomplete="off"><div id="avatarPreview" class="hidden" style="display:flex;align-items:center;gap:12px;margin-top:10px;padding:10px;background:#100c18;border:1px solid var(--line);border-radius:12px"><img id="robloxAvatar" alt="Avatar Roblox" width="64" height="64" style="width:64px;height:64px;object-fit:cover;border-radius:50%;background:#211630"><div><b id="avatarName" style="display:block"></b><span id="avatarStatus" class="muted" style="font-size:12px">Avatar Roblox</span></div></div><p id="avatarMessage" class="muted" style="font-size:12px;margin:6px 0 0" aria-live="polite"></p></div></div><label for="contact">Kontak WhatsApp</label><input id="contact" maxlength="30" placeholder="08xxxxxxxxxx">
@@ -36,10 +36,12 @@ label{display:block;color:var(--muted);font-size:13px;margin:12px 0 6px}input,te
 <div class="row"><div><label for="priceInput">Harga per unit (Rp)</label><input id="priceInput" type="number" min="0" step="1"></div><div><label for="stockInput">Stok tersedia</label><input id="stockInput" type="number" min="0" step="1"></div></div>
 <button class="btn primary" id="saveProduct">Simpan produk</button><h2 style="margin-top:24px">Daftar pesanan</h2><div id="adminOrders" class="orders"></div></div></section>
 </main><footer>© CAPRIK STORE · <button class="btn" id="openAdmin" type="button" style="padding:5px 9px;font-size:11px;margin-left:6px">Akses Admin</button></footer>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const SUPABASE_URL='https://maurwxeglmzpvjkrqpku.supabase.co';
 const SUPABASE_KEY='sb_publishable_55usw08fRM7uWPxIqXFYSQ_57z8QzAY';
+const GOOGLE_CLIENT_ID='918421291688-2o79vptbu95urkbc74bqfgtu7ktnj6md.apps.googleusercontent.com';
 const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
 const $=id=>document.getElementById(id);const money=n=>'Rp'+Number(n||0).toLocaleString('id-ID');
 let product=null,adminSession=null,avatarTimer=null,avatarRequest=0;
@@ -70,7 +72,20 @@ function message(id,text){$(id).textContent=text}
 let customerUser=null;
 function showCustomer(user){customerUser=user;$('googleSignIn').classList.toggle('hidden',!!user);$('customerSignOut').classList.toggle('hidden',!user);$('customerProfile').classList.toggle('hidden',!user);if(!user){$('customerName').textContent='';$('customerEmail').textContent='';$('customer').readOnly=false;$('customer').value='';$('coinBalance').textContent='0 Coin';$('coinHistory').textContent='';message('customerAuthMessage','Belum masuk.');return}const name=user.user_metadata?.full_name||user.user_metadata?.name||user.email||'Pelanggan';$('customerName').textContent=name;$('customerEmail').textContent=user.email||'';$('customer').value=name;$('customer').readOnly=true;message('customerAuthMessage','Berhasil masuk dengan Google.');loadCoinWallet()}
 async function loadCoinWallet(){if(!customerUser)return;const root=$('coinHistory');root.textContent='Memuat saldo Coin...';const {data,error}=await db.functions.invoke('coin-wallet');if(error){root.textContent='Saldo Coin belum bisa dimuat. Coba muat ulang halaman.';console.error('Coin wallet:',error);return}const wallet=data?.wallet||data?.data?.wallet||data;const balance=Number(wallet?.balance??data?.balance??0);$('coinBalance').textContent=(Number.isFinite(balance)?balance:0).toLocaleString('id-ID')+' Coin';const tx=data?.transactions||wallet?.transactions||[];root.innerHTML='';if(!tx.length){root.textContent='Belum ada transaksi Coin.';return}tx.slice(0,20).forEach(item=>{const row=document.createElement('div');row.className='order';const title=document.createElement('b');title.textContent=item.description||item.type||'Transaksi Coin';const detail=document.createElement('p');detail.className='muted';detail.textContent=(item.amount??item.coin_amount??'')+' Coin · '+(item.created_at?new Date(item.created_at).toLocaleString('id-ID'):'');row.append(title,detail);root.append(row)})}
-$('googleSignIn').onclick=async()=>{message('customerAuthMessage','Membuka login Google...');const {error}=await db.auth.signInWithOAuth({provider:'google',options:{redirectTo:window.location.origin+window.location.pathname}});if(error)message('customerAuthMessage','Login Google gagal: '+error.message)};
+function initializeGoogleButton(){
+  if(!window.google?.accounts?.id){setTimeout(initializeGoogleButton,250);return;}
+  window.google.accounts.id.initialize({
+    client_id:GOOGLE_CLIENT_ID,
+    callback:async(response)=>{
+      message('customerAuthMessage','Memverifikasi akun Google...');
+      const {data,error}=await db.auth.signInWithIdToken({provider:'google',token:response.credential});
+      if(error){message('customerAuthMessage','Login Google gagal: '+error.message);return;}
+      showCustomer(data.user);
+    }
+  });
+  window.google.accounts.id.renderButton($('googleSignIn'),{theme:'filled_black',size:'large',shape:'rectangular',text:'continue_with',width:260,logo_alignment:'left'});
+}
+initializeGoogleButton();
 $('customerSignOut').onclick=async()=>{const {error}=await db.auth.signOut();if(error){message('customerAuthMessage','Gagal keluar akun.');return}showCustomer(null)};
 db.auth.onAuthStateChange((_event,session)=>{showCustomer(session?.user||null)});
 function setAdmin(on){$('adminArea').classList.toggle('show',on);$('adminLogin').classList.toggle('hidden',on);$('adminSection').classList.toggle('hidden',!on)}
