@@ -49,7 +49,7 @@ $('roblox').addEventListener('input',()=>{
   $('avatarMessage').textContent='Mencari avatar Roblox...';
   avatarTimer=setTimeout(async()=>{
     try{
-      const {data,error}=await db.functions.invoke('roblox-avatar',{body:{username}});
+      const {data,error}=await db.functions.invoke('avatar-roblox',{body:{username}});
       if(error)throw error;
       if(request!==avatarRequest)return;
       if(!data||!data.found){$('avatarMessage').textContent='Username Roblox tidak ditemukan. Periksa kembali penulisannya.';return;}
