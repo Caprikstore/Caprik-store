@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="id">
-<head>
+<pi>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#073B5A">
@@ -313,9 +313,46 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')closeStoreMe
 
 $('adminSignIn').onclick=async()=>{message('adminMessage','Sedang masuk...');const {data,error}=await db.auth.signInWithPassword({email:$('adminEmail').value.trim(),password:$('adminPassword').value});if(error){message('adminMessage','Login gagal. Periksa email dan password admin.');return}setAdmin(true);message('adminMessage','Berhasil masuk.');await loadProduct();await loadOrders()};
 $('adminSignOut').onclick=async()=>{await db.auth.signOut();setAdmin(false);$('adminSection').classList.add('hidden');message('adminMessage','Kamu sudah keluar dari panel admin.')};
-(async()=>{const {data}=await db.auth.getSession();if(data.session?.user)showCustomer(data.session.user);await loadProduct()})();
+$('adminSignIn').onclick=async()=>{
+  const email=$('adminEmail').value.trim().toLowerCase();
+  message('adminMessage','Sedang masuk...');
+  const {data,error}=await db.auth.signInWithPassword({
+    email,
+    password:$('adminPassword').value
+  });
+  if(error){
+    message('adminMessage','Login gagal. Periksa email dan password admin.');
+    return;
+  }
+  localStorage.setItem('caprik_admin_email',email);
+  setAdmin(true);
+  $('adminSection').classList.remove('hidden');
+  message('adminMessage','Berhasil masuk.');
+  await loadProduct();
+  await loadOrders();
+};
 
-// Testimoni hanya ditampilkan jika ada pesanan selesai asli untuk pelanggan tersebut.
+$('adminSignOut').onclick=async()=>{
+  localStorage.removeItem('caprik_admin_email');
+  await db.auth.signOut();
+  setAdmin(false);
+  $('adminSection').classList.add('hidden');
+  message('adminMessage','Kamu sudah keluar dari panel admin.');
+};
+
+(async()=>{
+  const {data}=await db.auth.getSession();
+  const user=data.session?.user;
+  if(user)showCustomer(user);
+
+  const savedAdmin=localStorage.getItem('caprik_admin_email');
+  if(user?.email?.toLowerCase()===savedAdmin && savedAdmin){
+    setAdmin(true);
+    $('adminSection').classList.remove('hidden');
+    await loadOrders();
+  }
+  await loadProduct();
+})();
 let testimonialCreatedAt=null;
 function formatElapsed(iso){const seconds=Math.max(0,Math.floor((Date.now()-new Date(iso).getTime())/1000));if(seconds<60)return 'Baru saja';const minutes=Math.floor(seconds/60);if(minutes<60)return minutes+' menit yang lalu';const hours=Math.floor(minutes/60);if(hours<24)return hours+' jam yang lalu';const days=Math.floor(hours/24);if(days<30)return days+' hari yang lalu';const months=Math.floor(days/30);if(months<12)return months+' bulan yang lalu';return Math.floor(days/365)+' tahun yang lalu'}
 async function loadCustomerTestimonial(){try{const {data,error}=await db.rpc('testimoni_triii806_terbaru');if(error)throw error;const row=Array.isArray(data)?data[0]:data;if(!row?.created_at)return;const date=new Date(row.created_at);if(Number.isNaN(date.getTime()))return;testimonialCreatedAt=date.toISOString();$('testimonialTime').textContent=formatElapsed(testimonialCreatedAt);showTestimonialToast();}catch(error){console.warn('Testimoni tidak dimuat:',error.message||error)}}
