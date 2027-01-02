@@ -18,6 +18,8 @@ label{display:block;color:var(--muted);font-size:13px;margin:12px 0 6px}input,te
 /* Testimoni pelanggan melayang */
 .testimonial-toast{position:fixed;left:16px;bottom:16px;z-index:9999;width:min(360px,calc(100vw - 32px));padding:14px 16px;border:1px solid #67468b;border-radius:16px;background:linear-gradient(145deg,#211630,#120d1b);box-shadow:0 12px 35px #0009;display:none;animation:testiIn .35s ease-out}
 .testimonial-toast.show{display:block}.testimonial-top{display:flex;align-items:center;gap:9px;margin-bottom:7px}.testimonial-avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:#38234f;color:#e8d8ff;font-weight:800}.testimonial-name{font-weight:800;font-size:13px}.testimonial-time{margin-left:auto;color:#b9afc7;font-size:11px;white-space:nowrap}.testimonial-quote{font-size:13px;color:#f5eaff;line-height:1.45}.testimonial-tag{font-size:10px;color:#9cf0b5;margin-top:6px}@keyframes testiIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+.review-box{margin-top:14px;padding:14px;border:1px solid #67468b;border-radius:13px;background:#171121}.review-box h3{margin:0 0 6px;font-size:16px}.review-box select,.review-box textarea{margin-top:6px}.review-box textarea{min-height:75px}.review-message{font-size:12px;color:var(--muted);margin:8px 0 0}.review-stars{font-size:18px;color:#ffd36a;letter-spacing:2px}
 </style>
 </head>
 <body>
@@ -135,7 +137,29 @@ $('lookupOrder').onclick=async()=>{const contact=$('lookupContact').value.trim()
   const caption=document.createElement('div');caption.className='trackcaption';
   caption.textContent=failed?'Status: Gagal. Hubungi admin jika perlu bantuan.':completed?'Status: Pesanan selesai. Terima kasih sudah berbelanja!':status==='proses'?'Status: Pesanan sedang diproses.': 'Status: Menunggu pembayaran atau verifikasi admin.';
   const p=document.createElement('p');p.className='muted';p.textContent=o.quantity+' Robux · '+money(o.total_price);
-  box.append(b,p,track,caption);root.append(box)
+  box.append(b,p,track,caption);
+  if(completed){
+    const review=document.createElement('div');review.className='review-box';
+    const title=document.createElement('h3');title.textContent='⭐ Beri penilaian untuk pesanan ini';
+    const intro=document.createElement('p');intro.className='muted';intro.textContent='Pesanan sudah selesai! Yuk, bantu pelanggan lain dengan ulasanmu.';
+    const ratingLabel=document.createElement('label');ratingLabel.textContent='Pilih bintang';
+    const rating=document.createElement('select');
+    [['5','★★★★★ - Sangat puas'],['4','★★★★ - Puas'],['3','★★★ - Cukup'],['2','★★ - Kurang puas'],['1','★ - Tidak puas']].forEach(([v,t])=>{const op=document.createElement('option');op.value=v;op.textContent=t;rating.append(op)});
+    const textLabel=document.createElement('label');textLabel.textContent='Tulis ulasan';
+    const textArea=document.createElement('textarea');textArea.maxLength=500;textArea.placeholder='Ceritakan pengalaman belanja kamu (3–500 karakter)';
+    const send=document.createElement('button');send.type='button';send.className='btn primary';send.textContent='Kirim ulasan';send.style.marginTop='10px';
+    const result=document.createElement('p');result.className='review-message';result.setAttribute('role','status');
+    send.addEventListener('click',async()=>{
+      const reviewText=textArea.value.trim();
+      if(reviewText.length<3||reviewText.length>500){result.textContent='Ulasan harus 3 sampai 500 karakter.';return}
+      send.disabled=true;result.textContent='Mengirim ulasan...';
+      try{const {data,error}=await db.rpc('kirim_ulasan_pesanan',{p_order_code:o.order_code,p_whatsapp:contact,p_rating:Number(rating.value),p_review_text:reviewText});if(error)throw error;result.textContent='Terima kasih! Ulasan berhasil dikirim dan menunggu persetujuan admin.';rating.disabled=true;textArea.disabled=true;send.remove()}
+      catch(error){result.textContent=error.message||'Ulasan gagal dikirim. Coba lagi.';send.disabled=false}
+    });
+    review.append(title,intro,ratingLabel,rating,textLabel,textArea,send,result);box.append(review);
+  }
+  root.append(box);
+  if(completed&&!window.__caprikReviewAutoFocus){window.__caprikReviewAutoFocus=true;setTimeout(()=>box.scrollIntoView({behavior:'smooth',block:'center'}),250)}
 })};
 $('adminSignIn').onclick=async()=>{message('adminMessage','Sedang masuk...');const {data,error}=await db.auth.signInWithPassword({email:$('adminEmail').value.trim(),password:$('adminPassword').value});if(error){message('adminMessage','Login gagal. Periksa email dan password admin.');return}setAdmin(true);message('adminMessage','Berhasil masuk.');await loadProduct();await loadOrders()};
 $('adminSignOut').onclick=async()=>{await db.auth.signOut();setAdmin(false);$('adminSection').classList.add('hidden');message('adminMessage','Kamu sudah keluar dari panel admin.')};
