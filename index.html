@@ -64,8 +64,23 @@ function showCustomer(user){customerUser=user;$('googleSignIn').classList.toggle
 function initializeGoogleButton(){if(!window.google?.accounts?.id){setTimeout(initializeGoogleButton,250);return}window.google.accounts.id.initialize({client_id:GOOGLE_CLIENT_ID,callback:async response=>{message('customerAuthMessage','Memverifikasi akun Google...');const {data,error}=await db.auth.signInWithIdToken({provider:'google',token:response.credential});if(error){message('customerAuthMessage','Login Google gagal: '+error.message);return}showCustomer(data.user)}});window.google.accounts.id.renderButton($('googleSignIn'),{theme:'filled_black',size:'large',shape:'rectangular',text:'continue_with',width:260,logo_alignment:'left'})}
 initializeGoogleButton();
 $('customerSignOut').onclick=async()=>{const {error}=await db.auth.signOut();if(error){message('customerAuthMessage','Gagal keluar akun.');return}showCustomer(null)};
-db.auth.onAuthStateChange((_event,session)=>showCustomer(session?.user||null));
+function isAdminUser(user){return (user?.email||'').toLowerCase()==='caprikstore@gmail.com'}
 function setAdmin(on){$('adminArea').classList.toggle('show',on);$('adminLogin').classList.toggle('hidden',on);$('adminSection').classList.toggle('hidden',!on)}
+function restoreAdminSession(user){
+  if(isAdminUser(user)){
+    setAdmin(true);
+    message('adminMessage','Sesi admin dipulihkan.');
+    // Jalankan setelah callback auth selesai agar tidak mengunci proses autentikasi.
+    setTimeout(()=>{loadProduct();loadOrders()},0);
+  }else{
+    setAdmin(false);
+  }
+}
+db.auth.onAuthStateChange((_event,session)=>{
+  const user=session?.user||null;
+  showCustomer(user);
+  restoreAdminSession(user);
+});
 $('openAdmin').onclick=()=>{$('adminSection').classList.remove('hidden');$('adminSection').scrollIntoView({behavior:'smooth',block:'start'})};
 async function loadProduct(){const {data,error}=await db.from('products').select('id,name,robux_amount,price_idr,stock,active').eq('active',true).order('created_at').limit(1).maybeSingle();if(error){message('orderMessage','Gagal memuat produk. Periksa koneksi database dan izin tabel products.');console.error(error);return}product=data;if(!product){$('catalog').textContent='Produk belum tersedia.';$('stockBadge').textContent='STOK TOKO: 0';$('createOrder').disabled=true;return}renderProduct()}
 function renderProduct(){const p=product;$('stockBadge').textContent='STOK TOKO: '+Number(p.stock||0).toLocaleString('id-ID');$('catalog').innerHTML='';const card=document.createElement('article');card.className='product';const h=document.createElement('h3');h.textContent=p.name;const d=document.createElement('p');d.className='muted';d.textContent='Robux Live';const pr=document.createElement('div');pr.className='price';pr.textContent=money(p.price_idr)+' / Robux';const st=document.createElement('span');st.className='stock';st.textContent='Stok: '+Number(p.stock||0).toLocaleString('id-ID');card.append(h,d,pr,st);$('catalog').append(card);$('quantity').max=Math.max(1,Number(p.stock)||1);$('quantity').disabled=Number(p.stock)<=0;$('createOrder').disabled=Number(p.stock)<=0;$('productName').value=p.name;$('priceInput').value=p.price_idr;$('stockInput').value=p.stock}
@@ -135,6 +150,12 @@ $('lookupOrder').onclick=async()=>{const contact=$('lookupContact').value.trim()
 })};
 $('adminSignIn').onclick=async()=>{message('adminMessage','Sedang masuk...');const {data,error}=await db.auth.signInWithPassword({email:$('adminEmail').value.trim(),password:$('adminPassword').value});if(error){message('adminMessage','Login gagal. Periksa email dan password admin.');return}setAdmin(true);message('adminMessage','Berhasil masuk.');await loadProduct();await loadOrders()};
 $('adminSignOut').onclick=async()=>{await db.auth.signOut();setAdmin(false);$('adminSection').classList.add('hidden');message('adminMessage','Kamu sudah keluar dari panel admin.')};
-(async()=>{const {data}=await db.auth.getSession();if(data.session?.user)showCustomer(data.session.user);await loadProduct()})();
+(async()=>{
+  const {data,error}=await db.auth.getSession();
+  if(error)console.error('Gagal memulihkan sesi:',error);
+  const user=data?.session?.user||null;
+  if(user){showCustomer(user);restoreAdminSession(user)}
+  await loadProduct();
+})();
 </script>
 </body></html>
